@@ -28,7 +28,7 @@
             <dt class="col-sm-2">CreatedDate</dt>
             <dd class="col-sm-10">@todo.CreatedDate</dd>
             <dt class="col-sm-2">DueDate</dt>
-            <dd class="col-sm-10">@todo.DueDate</dd>
+            <dd class="col-sm-10">@(todo.DueDate.HasValue ? todo.DueDate.Value.ToString("MM/dd/yyyy") : "")</dd>
         </dl>
         <div>
             <a href="@($"/todos/edit?id={todo.Id}")">Edit</a> |
