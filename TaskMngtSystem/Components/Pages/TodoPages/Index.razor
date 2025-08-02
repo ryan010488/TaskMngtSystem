@@ -1,0 +1,227 @@
+﻿@page "/todos"
+@using Microsoft.EntityFrameworkCore
+@using System.Web
+@using TaskMngtSystem.Models
+@using TaskMngtSystem.Data
+@using TaskMngtSystem.ViewModels
+
+@rendermode InteractiveServer
+
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Index</PageTitle>
+
+<h1>Index</h1>
+
+<p>
+    <a href="todos/create">Create New</a>
+</p>
+
+@if (List == null)
+{
+    <div class="spinner"></div>
+}
+else {
+
+    <div class="row">
+        <div class="col">
+            <label for="inputStatus">Status</label>
+            <select id="inputStatus" @bind="StatusProp" class="form-control">
+                <option value="-1">All</option>
+                @foreach (var item in Enum.GetValues(typeof(TodoStatus)))
+                {
+                    <option value="@((int)item)">@item.ToString()</option>
+                }
+            </select>
+        </div>
+        <div class="col">
+            <label for="inputPriority">Priority</label>
+            <select id="inputPriority" @bind="PriorityProp" class="form-control">
+                <option value="-1">All</option>
+                @foreach (var item in Enum.GetValues(typeof(TodoPriority)))
+                {
+                    <option value="@((int)item)">@item.ToString()</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <br />
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped sortable">
+            <thead>
+                <tr>
+                    <th data-sortable="true">Title</th>
+                    <th data-sortable="true">Description</th>
+                    <th data-sortable="true">Status</th>
+                    <th data-sortable="true">Priority</th>
+                    <th data-sortable="true">Created Date</th>
+                    <th data-sortable="true">DueDate</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in List)
+                {
+                    <tr>
+                        <td>@item.Title</td>
+                        <td>@item.Description</td>
+                        <td>
+                            @if (item.Status == TodoStatus.Todo) {
+                                <span class="badge bg-secondary">@item.Status</span>
+                            }
+                            else if (item.Status == TodoStatus.InProgress)
+                            {
+                                <span class="badge bg-primary">@item.Status</span>
+                            }
+                            else if (item.Status == TodoStatus.Done)
+                            {
+                                <span class="badge bg-success">@item.Status</span>
+                            }
+                        </td>
+                        @if (item.Priority == TodoPriority.Low)
+                        {
+                            <td class="bg-secondary text-center">@item.Priority</td>
+                        }
+                        else if (item.Priority == TodoPriority.Medium)
+                        {
+                            <td class="bg-primary text-center">@item.Priority</td>
+                        }
+                        else if (item.Priority == TodoPriority.High)
+                        {
+                            <td class="bg-success text-center">@item.Priority</td>
+                        }
+                        <td>@item.CreatedDate</td>
+                        <td>@(item.DueDate.HasValue ? item.DueDate.Value.ToString("MM/dd/yyyy") : "")</td>
+                        <td>
+                            <a href="@($"todos/edit?id={item.Id}")">Edit</a> |
+                            <a href="@($"todos/details?id={item.Id}")">Details</a> |
+                            <a href="@($"todos/delete?id={item.Id}")">Delete</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+
+    if (List.Any())
+    {
+        <div class="row g-3">
+            <label for="inputPaging" class="col-sm-1 col-form-label">Show Page:</label>
+            <div class="col-auto">
+                <select id="inputPaging" @bind="Pages" class="form-control">
+                    @for (int i = 0; i < totalPages; i++)
+                    {
+                        <option value="@(i + 1)">@(i + 1)</option>
+                    }
+                </select>
+            </div>
+        </div>
+    }
+
+}
+
+@code {
+    private List<Todo>? List;
+    public int StatusProp
+    {
+        get { return status; }
+        set
+        {
+            status = value;
+            FilterData();
+        }
+    }
+    public int status;
+
+    public int PriorityProp
+    {
+        get { return priority; }
+        set
+        {
+            priority = value;
+            FilterData();
+        }
+    }
+    public int priority;
+
+    public int Pages
+    {
+        get { return pages; }
+        set
+        {
+            pages = value;
+            FilterData();
+        }
+    }
+    public int pages = 1;
+    public int totalPages;
+
+    private int pageSize = 2;
+
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await FilterData();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            StatusProp = -1;
+            PriorityProp = -1;
+
+            await JSRuntime.InvokeVoidAsync("$.bootstrapSortable", true);
+            await JSRuntime.InvokeVoidAsync("setFirstOption", "");
+        }
+    }
+
+    private async Task FilterData()
+    {
+        var uriBuilder = new UriBuilder("api/tasks");
+        var query = HttpUtility.ParseQueryString(uriBuilder.Query);
+
+        List = null;
+
+        if (status > -1)
+        {
+            query["status"] = status.ToString();
+        }
+        if (priority > -1)
+        {
+            query["priority"] = priority.ToString();
+        }
+
+        query["pageSize"] = pageSize.ToString();
+        query["page"] = pages.ToString();
+
+        uriBuilder.Query = query.ToString();
+
+        var response = await HttpClient.GetFromJsonAsync<TodoGetResponse>($"{NavigationManager.BaseUri}api/tasks?{query.ToString()}");
+
+        List = response.List;
+
+        if (List != null) CountPages(response.Count);
+
+        StateHasChanged();
+    }
+
+    private void CountPages(int noOfPages) {
+        totalPages = (int)((decimal)noOfPages / (decimal)pageSize) +
+            ((((decimal)noOfPages / (decimal)pageSize) - (int)((decimal)noOfPages / (decimal)pageSize)) > 0 ? 1 : 0);
+    }
+}
+
+<script type="text/javascript">
+    function setFirstOption() {
+        $('#inputPaging').val('1');
+        $('#inputStatus').val('-1');
+        $('#inputPriority').val('-1');
+    }
+</script>

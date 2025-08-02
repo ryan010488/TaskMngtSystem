@@ -1,0 +1,92 @@
+﻿@page "/todos/delete"
+@using Microsoft.EntityFrameworkCore
+@using TaskMngtSystem.Components.Shared
+@using TaskMngtSystem.Models
+
+@rendermode InteractiveServer
+
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+
+<PageTitle>Delete</PageTitle>
+
+<div>
+    <h2>Todo</h2>
+    <hr />
+    @if (todo is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Title</dt>
+            <dd class="col-sm-10">@todo.Title</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Description</dt>
+            <dd class="col-sm-10">@todo.Description</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Status</dt>
+            <dd class="col-sm-10">@todo.Status</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">Priority</dt>
+            <dd class="col-sm-10">@todo.Priority</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">CreatedDate</dt>
+            <dd class="col-sm-10">@todo.CreatedDate</dd>
+        </dl>
+        <dl class="row">
+            <dt class="col-sm-2">DueDate</dt>
+            <dd class="col-sm-10">@todo.DueDate</dd>
+        </dl>
+        <button type="button" class="btn btn-danger" @onclick="(() => ShowDeleteDialog(todo))">Delete</button>
+        <span> | </span>
+        <a href="/todos">Back to List</a>
+    }
+</div>
+
+@if (showingDeleteDialog)
+{
+    <DeleteDialog Todo="todo" OnCancel="CancelConfigurePizzaDialog" OnConfirm="ConfirmConfigurePizzaDialog" />
+}
+
+@code {
+    private Todo? todo;
+
+    bool showingDeleteDialog;
+
+    [SupplyParameterFromQuery]
+    private Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        todo = await HttpClient.GetFromJsonAsync<Todo>($"{NavigationManager.BaseUri}api/tasks/" + Id);
+
+        if (todo is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    public void ShowDeleteDialog(Todo todo)
+    {
+        showingDeleteDialog = true;
+    }
+
+    public void CancelConfigurePizzaDialog()
+    {
+        showingDeleteDialog = false;
+    }
+
+    public async Task ConfirmConfigurePizzaDialog()
+    {
+        var response = await HttpClient.DeleteAsync($"{NavigationManager.BaseUri}api/tasks/{todo.Id}");
+        
+        showingDeleteDialog = false;
+
+        NavigationManager.NavigateTo("/todos");
+    }
+}

@@ -1,0 +1,25 @@
+﻿@using TaskMngtSystem.Models
+@inject HttpClient HttpClient
+
+<div class="dialog-container">
+    <div class="dialog">
+        <div class="dialog-title">
+            <h2>Delete</h2>
+
+        </div>
+        <form class="dialog-body">
+            <p class="text-center">Are you sure you want to delete this?</p>
+        </form>
+
+        <div class="dialog-buttons">
+            <button class="btn btn-secondary" @onclick="OnCancel">Cancel</button>
+            <button class="btn btn-danger float-end" @onclick="OnConfirm">Delete</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Todo Todo { get; set; } = new();
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+}

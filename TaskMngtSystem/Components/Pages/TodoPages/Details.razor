@@ -1,0 +1,55 @@
+﻿@page "/todos/details"
+@using Microsoft.EntityFrameworkCore
+@using TaskMngtSystem.Models
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+
+<PageTitle>Details</PageTitle>
+
+<h1>Details</h1>
+
+<div>
+    <h2>Todo</h2>
+    <hr />
+    @if (todo is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else {
+        <dl class="row">
+            <dt class="col-sm-2">Title</dt>
+            <dd class="col-sm-10">@todo.Title</dd>
+            <dt class="col-sm-2">Description</dt>
+            <dd class="col-sm-10">@todo.Description</dd>
+            <dt class="col-sm-2">Status</dt>
+            <dd class="col-sm-10">@todo.Status</dd>
+            <dt class="col-sm-2">Priority</dt>
+            <dd class="col-sm-10">@todo.Priority</dd>
+            <dt class="col-sm-2">CreatedDate</dt>
+            <dd class="col-sm-10">@todo.CreatedDate</dd>
+            <dt class="col-sm-2">DueDate</dt>
+            <dd class="col-sm-10">@todo.DueDate</dd>
+        </dl>
+        <div>
+            <a href="@($"/todos/edit?id={todo.Id}")">Edit</a> |
+            <a href="@($"/todos")">Back to List</a>
+        </div>
+    }
+</div>
+
+@code {
+    private Todo? todo;
+
+    [SupplyParameterFromQuery]
+    private Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        todo = await HttpClient.GetFromJsonAsync<Todo>($"{NavigationManager.BaseUri}api/tasks/" + Id);
+
+        if (todo is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+}

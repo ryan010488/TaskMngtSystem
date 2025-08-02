@@ -1,0 +1,149 @@
+﻿@page "/todos/edit"
+@using Microsoft.EntityFrameworkCore
+@using TaskMngtSystem.Models
+
+@rendermode InteractiveServer
+
+@inject HttpClient HttpClient
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Edit</PageTitle>
+
+<h1>Edit</h1>
+
+<h2>Todo</h2>
+<hr />
+@if (Todo is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-4">
+            <EditForm method="post" Model="Todo" OnValidSubmit="OnValidSubmit" OnInvalidSubmit="OnInvalidSubmit" FormName="edit" Enhance>
+                <DataAnnotationsValidator />
+                <div id="ValidationAlert" class="alert alert-warning alert-dismissible fade" role="alert">
+                    <ValidationSummary class="text-danger" role="alert" />
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                <input type="hidden" name="Todo.Id" value="@Todo.Id" />
+                <div class="mb-3">
+                    <label for="title" class="form-label">Title:</label>
+                    <InputText id="title" @bind-Value="Todo.Title" class="form-control" aria-required="true" @onblur="HandleBlur" />
+                </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description:</label>
+                    <InputText id="description" @bind-Value="Todo.Description" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label for="status" class="form-label">Status:</label>
+                    <InputSelect id="status" class="form-control" @bind-Value="Todo.Status">
+                        @foreach (var type in Enum.GetValues<TodoStatus>())
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="mb-3">
+                    <label for="priority" class="form-label">Priority:</label>
+                    <InputSelect id="priority" class="form-control" @bind-Value="Todo.Priority">
+                        @foreach (var type in Enum.GetValues<TodoPriority>())
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="mb-3">
+                    <label for="duedate" class="form-label">DueDate:</label>
+                    <input type="text" id="duedate" class="form-control" value="@(Todo.DueDate.HasValue ? Todo.DueDate.Value.ToString("MM-dd-yyyy") : "")" />
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<div>
+    <a href="/todos">Back to List</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private Guid Id { get; set; }
+
+    [SupplyParameterFromForm]
+    private Todo? Todo { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Todo = await HttpClient.GetFromJsonAsync<Todo>($"{NavigationManager.BaseUri}api/tasks/" + Id);
+
+        if (Todo is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var dotNetHelper = DotNetObjectReference.Create(this);
+
+        await JSRuntime.InvokeVoidAsync("init", dotNetHelper);
+    }
+
+    private async Task OnValidSubmit()
+    {
+        await JSRuntime.InvokeVoidAsync("toggleAlert", "");
+
+        var response = await HttpClient.PutAsJsonAsync($"{NavigationManager.BaseUri}api/tasks", Todo!);
+
+        NavigationManager.NavigateTo("/todos");
+    }
+
+    private async Task OnInvalidSubmit()
+    {
+        await JSRuntime.InvokeVoidAsync("toggleAlert", "");
+    }
+
+    [JSInvokable]
+    public void UpdateDateValue(string dateString)
+    {
+        if (DateTime.TryParse(dateString, out var parsedDate))
+        {
+            Todo.DueDate = parsedDate;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleBlur()
+    {
+        await JSRuntime.InvokeVoidAsync("toggleAlert", "");
+    }
+
+}
+
+<script type="text/javascript">
+    function init(dotNetHelper) {
+        $('#duedate').datepicker({
+            format: 'mm-dd-yyyy',
+            autoclose: true,
+            todayHighlight: true
+        }).on("changeDate", function (e) {
+            dotNetHelper.invokeMethodAsync('UpdateDateValue', e.format());
+        });
+    }
+
+    function toggleAlert() {
+        setTimeout(function() {
+            if ($('#ValidationAlert').has('ul').length) {
+                $('#ValidationAlert').addClass('show');
+            }
+            else {
+                $('#ValidationAlert').removeClass('show');
+            }
+        }, 100);
+    }
+
+</script>
